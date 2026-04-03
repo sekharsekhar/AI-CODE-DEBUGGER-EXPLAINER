@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodeSense — AI Debugger & Explainer</title>
+    <meta
+      name="description"
+      content="Paste any code and get instant AI-powered debugging, explanations, and improvement suggestions."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0a0b0e;
+        --bg2: #0f1117;
+        --bg3: #161820;
+        --bg4: #1e2029;
+        --border: rgba(255, 255, 255, 0.07);
+        --border2: rgba(255, 255, 255, 0.13);
+        --text: #e8eaf0;
+        --text2: #8b8fa8;
+        --text3: #555870;
+        --cyan: #00d9c8;
+        --cyan-dim: rgba(0, 217, 200, 0.12);
+        --cyan-glow: rgba(0, 217, 200, 0.25);
+        --green: #3ddc84;
+        --green-dim: rgba(61, 220, 132, 0.1);
+        --amber: #f5a623;
+        --amber-dim: rgba(245, 166, 35, 0.1);
+        --red: #ff5f6d;
+        --red-dim: rgba(255, 95, 109, 0.1);
+        --purple: #9b6dff;
+        --purple-dim: rgba(155, 109, 255, 0.1);
+        --radius: 10px;
+        --radius-sm: 6px;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family: "Syne", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* grid bg */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(0, 217, 200, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 217, 200, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* top gradient orb */
+      body::after {
+        content: "";
+        position: fixed;
+        top: -200px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 800px;
+        height: 500px;
+        background: radial-gradient(
+          ellipse,
+          rgba(0, 217, 200, 0.07) 0%,
+          transparent 70%
+        );
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 24px;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ── NAV ── */
+      nav {
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(12px);
+        background: rgba(10, 11, 14, 0.8);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+      .nav-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 58px;
+        gap: 16px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: "Space Mono", monospace;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--text);
+        text-decoration: none;
+        letter-spacing: -0.02em;
+      }
+      .logo-icon {
+        width: 32px;
+        height: 32px;
+        background: var(--cyan-dim);
+        border: 1px solid var(--cyan);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .logo-icon svg {
+        width: 16px;
+        height: 16px;
+        color: var(--cyan);
+      }
+      .logo span {
+        color: var(--cyan);
+      }
+
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .api-key-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--bg3);
+        border: 1px solid var(--border2);
+        border-radius: var(--radius-sm);
+        padding: 6px 12px;
+      }
+      .api-key-wrap label {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        color: var(--text3);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+      }
+      #api-key {
+        background: none;
+        border: none;
+        outline: none;
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        color: var(--text2);
+        width: 200px;
+      }
+      #api-key::placeholder {
+        color: var(--text3);
+      }
+      .key-status {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--text3);
+        flex-shrink: 0;
+        transition: background 0.3s;
+      }
+      .key-status.active {
+        background: var(--green);
+        box-shadow: 0 0 6px var(--green);
+      }
+
+      /* ── HERO ── */
+      .hero {
+        padding: 60px 0 40px;
+        text-align: center;
+      }
+      .hero-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        color: var(--cyan);
+        border: 1px solid rgba(0, 217, 200, 0.3);
+        background: var(--cyan-dim);
+        padding: 4px 14px;
+        border-radius: 20px;
+        margin-bottom: 20px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+      .hero-eyebrow::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--cyan);
+        animation: pulse 2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.5;
+          transform: scale(0.8);
+        }
+      }
+      .hero h1 {
+        font-size: clamp(36px, 6vw, 64px);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        color: var(--text);
+        margin-bottom: 16px;
+      }
+      .hero h1 em {
+        font-style: normal;
+        background: linear-gradient(135deg, var(--cyan), var(--green));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .hero p {
+        font-size: 17px;
+        color: var(--text2);
+        max-width: 480px;
+        margin: 0 auto 32px;
+        line-height: 1.6;
+        font-weight: 400;
+      }
+
+      .hero-stats {
+        display: flex;
+        justify-content: center;
+        gap: 32px;
+        flex-wrap: wrap;
+      }
+      .stat {
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        color: var(--text3);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .stat-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--cyan);
+      }
+
+      /* ── MAIN TOOL ── */
+      .tool-wrap {
+        background: var(--bg2);
+        border: 1px solid var(--border2);
+        border-radius: 16px;
+        overflow: hidden;
+        margin-bottom: 24px;
+      }
+
+      .tool-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg3);
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .traffic-lights {
+        display: flex;
+        gap: 6px;
+      }
+      .tl {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      .tl-r {
+        background: #ff5f57;
+      }
+      .tl-y {
+        background: #febc2e;
+      }
+      .tl-g {
+        background: #28c840;
+      }
+
+      .lang-select {
+        background: var(--bg4);
+        border: 1px solid var(--border2);
+        border-radius: var(--radius-sm);
+        color: var(--text2);
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        padding: 5px 10px;
+        cursor: pointer;
+        outline: none;
+      }
+      .lang-select:focus {
+        border-color: var(--cyan);
+      }
+
+      .examples-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .ex-label {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        color: var(--text3);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .ex-chip {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        padding: 3px 10px;
+        border-radius: 20px;
+        border: 1px solid var(--border2);
+        color: var(--text3);
+        background: var(--bg4);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .ex-chip:hover {
+        border-color: var(--cyan);
+        color: var(--cyan);
+        background: var(--cyan-dim);
+      }
+
+      /* editor */
+      .editor-body {
+        display: flex;
+        position: relative;
+      }
+      .line-nums {
+        width: 48px;
+        flex-shrink: 0;
+        padding: 18px 12px 18px 0;
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--text3);
+        text-align: right;
+        background: var(--bg3);
+        border-right: 1px solid var(--border);
+        user-select: none;
+        pointer-events: none;
+        min-height: 240px;
+        overflow: hidden;
+      }
+      #code-input {
+        flex: 1;
+        min-height: 240px;
+        padding: 18px 20px;
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--text);
+        background: var(--bg2);
+        border: none;
+        outline: none;
+        resize: vertical;
+        tab-size: 2;
+        caret-color: var(--cyan);
+      }
+      #code-input::placeholder {
+        color: var(--text3);
+      }
+      #code-input:focus {
+        background: rgba(0, 217, 200, 0.015);
+      }
+
+      /* actions bar */
+      .actions-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--border);
+        background: var(--bg3);
+        flex-wrap: wrap;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 20px;
+        border-radius: var(--radius-sm);
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.15s;
+        text-transform: none;
+        white-space: nowrap;
+      }
+      .btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+      .btn:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+
+      .btn-debug {
+        background: var(--red-dim);
+        color: var(--red);
+        border-color: rgba(255, 95, 109, 0.3);
+      }
+      .btn-debug:hover {
+        background: rgba(255, 95, 109, 0.18);
+        border-color: var(--red);
+      }
+
+      .btn-explain {
+        background: var(--cyan-dim);
+        color: var(--cyan);
+        border-color: rgba(0, 217, 200, 0.3);
+      }
+      .btn-explain:hover {
+        background: rgba(0, 217, 200, 0.2);
+        border-color: var(--cyan);
+      }
+
+      .btn-improve {
+        background: var(--green-dim);
+        color: var(--green);
+        border-color: rgba(61, 220, 132, 0.3);
+      }
+      .btn-improve:hover {
+        background: rgba(61, 220, 132, 0.18);
+        border-color: var(--green);
+      }
+
+      .btn-ghost {
+        background: transparent;
+        color: var(--text3);
+        border-color: var(--border2);
+        margin-left: auto;
+      }
+      .btn-ghost:hover {
+        color: var(--text2);
+        border-color: var(--border2);
+        background: var(--bg4);
+      }
+
+      /* ── OUTPUT ── */
+      .output-wrap {
+        background: var(--bg2);
+        border: 1px solid var(--border2);
+        border-radius: 16px;
+        overflow: hidden;
+        display: none;
+        animation: slideUp 0.3s ease;
+        margin-bottom: 24px;
+      }
+      .output-wrap.visible {
+        display: block;
+      }
+      @keyframes slideUp {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .output-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg3);
+      }
+      .output-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .output-mode-badge {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 3px 10px;
+        border-radius: 20px;
+      }
+      .badge-debug {
+        background: var(--red-dim);
+        color: var(--red);
+        border: 1px solid rgba(255, 95, 109, 0.3);
+      }
+      .badge-explain {
+        background: var(--cyan-dim);
+        color: var(--cyan);
+        border: 1px solid rgba(0, 217, 200, 0.3);
+      }
+      .badge-improve {
+        background: var(--green-dim);
+        color: var(--green);
+        border: 1px solid rgba(61, 220, 132, 0.3);
+      }
+
+      .output-status {
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        color: var(--text3);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--cyan);
+        animation: pulse 1.5s infinite;
+      }
+      .status-dot.done {
+        background: var(--green);
+        animation: none;
+      }
+
+      .copy-btn {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 12px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border2);
+        background: transparent;
+        color: var(--text3);
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .copy-btn:hover {
+        color: var(--text2);
+        border-color: var(--border2);
+        background: var(--bg4);
+      }
+      .copy-btn svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      /* progress bar */
+      .progress-bar {
+        height: 2px;
+        background: var(--border);
+        display: none;
+      }
+      .progress-bar.active {
+        display: block;
+      }
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--cyan), var(--green));
+        animation: progress 2s ease-in-out infinite;
+      }
+      @keyframes progress {
+        0% {
+          width: 0%;
+          margin-left: 0;
+        }
+        50% {
+          width: 65%;
+          margin-left: 15%;
+        }
+        100% {
+          width: 0%;
+          margin-left: 100%;
+        }
+      }
+
+      .output-body {
+        padding: 24px;
+      }
+
+      /* result rendering */
+      .result-text {
+        font-family: "Syne", sans-serif;
+        font-size: 15px;
+        line-height: 1.8;
+        color: var(--text);
+      }
+      .result-text p {
+        margin-bottom: 12px;
+      }
+      .result-text p:last-child {
+        margin-bottom: 0;
+      }
+      .result-text strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .result-text code {
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        background: var(--bg4);
+        border: 1px solid var(--border2);
+        padding: 1px 6px;
+        border-radius: 4px;
+        color: var(--cyan);
+      }
+
+      .result-section {
+        margin-bottom: 20px;
+      }
+      .result-section:last-child {
+        margin-bottom: 0;
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "Space Mono", monospace;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .sh-debug {
+        color: var(--red);
+      }
+      .sh-fix {
+        color: var(--green);
+      }
+      .sh-info {
+        color: var(--cyan);
+      }
+      .sh-improve {
+        color: var(--amber);
+      }
+
+      .code-block {
+        background: var(--bg3);
+        border: 1px solid var(--border2);
+        border-radius: var(--radius);
+        padding: 16px 20px;
+        font-family: "Space Mono", monospace;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--text);
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-x: auto;
+        position: relative;
+      }
+      .code-block-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+      }
+      .code-lang {
+        font-size: 10px;
+        color: var(--text3);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .error-box {
+        background: var(--red-dim);
+        border: 1px solid rgba(255, 95, 109, 0.3);
+        border-radius: var(--radius);
+        padding: 14px 18px;
+        color: var(--red);
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      /* ── FEATURES ── */
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 14px;
+        margin-bottom: 60px;
+      }
+      .feature-card {
+        background: var(--bg2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        transition: border-color 0.2s;
+      }
+      .feature-card:hover {
+        border-color: var(--border2);
+      }
+      .feature-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+      }
+      .feature-icon svg {
+        width: 16px;
+        height: 16px;
+      }
+      .fi-debug {
+        background: var(--red-dim);
+        color: var(--red);
+      }
+      .fi-explain {
+        background: var(--cyan-dim);
+        color: var(--cyan);
+      }
+      .fi-improve {
+        background: var(--green-dim);
+        color: var(--green);
+      }
+      .fi-lang {
+        background: var(--purple-dim);
+        color: var(--purple);
+      }
+      .feature-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text);
+        margin-bottom: 5px;
+      }
+      .feature-desc {
+        font-size: 13px;
+        color: var(--text2);
+        line-height: 1.55;
+        font-weight: 400;
+      }
+
+      /* ── FOOTER ── */
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 28px 0;
+        text-align: center;
+      }
+      .footer-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .footer-logo {
+        font-family: "Space Mono", monospace;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text2);
+      }
+      .footer-logo span {
+        color: var(--cyan);
+      }
+      .footer-note {
+        font-size: 12px;
+        color: var(--text3);
+      }
+      .footer-links {
+        display: flex;
+        gap: 16px;
+      }
+      .footer-links a {
+        font-size: 12px;
+        color: var(--text3);
+        text-decoration: none;
+        transition: color 0.15s;
+      }
+      .footer-links a:hover {
+        color: var(--cyan);
+      }
+
+      /* responsive */
+      @media (max-width: 640px) {
+        .hero {
+          padding: 40px 0 28px;
+        }
+        #api-key {
+          width: 120px;
+        }
+        .nav-right {
+          gap: 6px;
+        }
+        .tool-header {
+          padding: 10px 14px;
+        }
+        .actions-bar {
+          padding: 10px 14px;
+        }
+        .output-body {
+          padding: 16px;
+        }
+        .btn {
+          padding: 8px 14px;
+          font-size: 12px;
+        }
+      }
+
+      /* scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg2);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border2);
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--border);
+      }
+
+      /* keyboard hint */
+      .kbd {
+        font-family: "Space Mono", monospace;
+        font-size: 10px;
+        color: var(--text3);
+        border: 1px solid var(--border2);
+        background: var(--bg4);
+        padding: 1px 5px;
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- NAV -->
+    <nav>
+      <div class="container">
+        <div class="nav-inner">
+          <a href="#" class="logo">
+            <div class="logo-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" />
+                <path d="M2 12l10 5 10-5" />
+              </svg>
+            </div>
+            Code<span>Sense</span>
+          </a>
+          <div class="nav-right">
+            <div class="api-key-wrap">
+              <label>API Key</label>
+              <input
+                type="password"
+                id="api-key"
+                placeholder="sk-ant-api03-..."
+                autocomplete="off"
+              />
+              <div class="key-status" id="key-status"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-eyebrow">Claude-powered · Real-time analysis</div>
+        <h1>Debug &amp; understand<br /><em>any code instantly</em></h1>
+        <p>
+          Paste code, get AI-powered debugging, line-by-line explanations, and
+          improvement suggestions in seconds.
+        </p>
+        <div class="hero-stats">
+          <div class="stat">
+            <div class="stat-dot"></div>
+            15+ Languages
+          </div>
+          <div class="stat">
+            <div class="stat-dot"></div>
+            Debug · Explain · Improve
+          </div>
+          <div class="stat">
+            <div class="stat-dot"></div>
+            Powered by Claude
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN TOOL -->
+    <div class="container">
+      <div class="tool-wrap">
+        <!-- toolbar -->
+        <div class="tool-header">
+          <div class="toolbar-left">
+            <div class="traffic-lights">
+              <div class="tl tl-r"></div>
+              <div class="tl tl-y"></div>
+              <div class="tl tl-g"></div>
+            </div>
+            <select class="lang-select" id="lang-select">
+              <option value="python">Python</option>
+              <option value="javascript">JavaScript</option>
+              <option value="typescript">TypeScript</option>
+              <option value="java">Java</option>
+              <option value="c++">C++</option>
+              <option value="c">C</option>
+              <option value="go">Go</option>
+              <option value="rust">Rust</option>
+              <option value="php">PHP</option>
+              <option value="ruby">Ruby</option>
+              <option value="swift">Swift</option>
+              <option value="kotlin">Kotlin</option>
+              <option value="sql">SQL</option>
+              <option value="bash">Bash / Shell</option>
+              <option value="html">HTML / CSS</option>
+              <option value="auto">Auto-detect</option>
+            </select>
+          </div>
+          <div class="examples-row">
+            <span class="ex-label">Try:</span>
+            <span class="ex-chip" onclick="loadExample('divide_zero')"
+              >divide by zero</span
+            >
+            <span class="ex-chip" onclick="loadExample('async_bug')"
+              >async bug</span
+            >
+            <span class="ex-chip" onclick="loadExample('sql_query')"
+              >SQL query</span
+            >
+            <span class="ex-chip" onclick="loadExample('recursion')"
+              >recursion</span
+            >
+          </div>
+        </div>
+
+        <!-- editor -->
+        <div class="editor-body">
+          <div class="line-nums" id="line-nums">1</div>
+          <textarea
+            id="code-input"
+            spellcheck="false"
+            placeholder="// Paste your code here...
+// Then click Debug, Explain, or Improve below."
+          ></textarea>
+        </div>
+
+        <!-- actions -->
+        <div class="actions-bar">
+          <button
+            class="btn btn-debug"
+            id="btn-debug"
+            onclick="runAction('debug')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"
+              />
+            </svg>
+            Debug Code
+          </button>
+          <button
+            class="btn btn-explain"
+            id="btn-explain"
+            onclick="runAction('explain')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4M12 8h.01" />
+            </svg>
+            Explain Code
+          </button>
+          <button
+            class="btn btn-improve"
+            id="btn-improve"
+            onclick="runAction('improve')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+              <polyline points="17 6 23 6 23 12" />
+            </svg>
+            Suggest Improvements
+          </button>
+          <button class="btn btn-ghost" onclick="clearAll()">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              style="width: 13px; height: 13px"
+            >
+              <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+            </svg>
+            Clear
+          </button>
+          <span class="kbd" style="margin-left: 4px">Ctrl+Enter</span>
+        </div>
+      </div>
+
+      <!-- OUTPUT -->
+      <div class="output-wrap" id="output-wrap">
+        <div class="output-header">
+          <div class="output-header-left">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              style="width: 14px; height: 14px; color: var(--text3)"
+            >
+              <polyline points="9 11 12 14 22 4" />
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" />
+            </svg>
+            <span class="output-mode-badge badge-debug" id="mode-badge"
+              >Debug</span
+            >
+            <span class="output-status" id="output-status">
+              <span class="status-dot" id="status-dot"></span>
+              <span id="status-text">Analyzing…</span>
+            </span>
+          </div>
+          <button
+            class="copy-btn"
+            id="copy-btn"
+            onclick="copyOutput()"
+            style="display: none"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+            </svg>
+            Copy
+          </button>
+        </div>
+        <div class="progress-bar active" id="progress-bar">
+          <div class="progress-fill"></div>
+        </div>
+        <div class="output-body" id="output-body"></div>
+      </div>
+
+      <!-- FEATURES -->
+      <div class="features">
+        <div class="feature-card">
+          <div class="feature-icon fi-debug">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12" />
+            </svg>
+          </div>
+          <div class="feature-title">Smart Debugging</div>
+          <div class="feature-desc">
+            Pinpoints exact bugs, explains why they break your code, and
+            provides corrected versions.
+          </div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon fi-explain">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4M12 8h.01" />
+            </svg>
+          </div>
+          <div class="feature-title">Code Explanation</div>
+          <div class="feature-desc">
+            Line-by-line walkthroughs of what your code does, in plain language
+            anyone can follow.
+          </div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon fi-improve">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+              <polyline points="17 6 23 6 23 12" />
+            </svg>
+          </div>
+          <div class="feature-title">Improvement Tips</div>
+          <div class="feature-desc">
+            Get performance, readability, and best-practice suggestions with
+            rewritten code snippets.
+          </div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon fi-lang">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="16 18 22 12 16 6" />
+              <polyline points="8 6 2 12 8 18" />
+            </svg>
+          </div>
+          <div class="feature-title">15+ Languages</div>
+          <div class="feature-desc">
+            Python, JS, TS, Java, Go, Rust, C++, SQL, Swift, Kotlin, PHP, Ruby,
+            Bash &amp; more.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer>
+      <div class="container">
+        <div class="footer-inner">
+          <div class="footer-logo">Code<span>Sense</span></div>
+          <div class="footer-note">
+            Powered by Anthropic Claude · Your API key stays in your browser
+          </div>
+          <div class="footer-links">
+            <a href="https://console.anthropic.com" target="_blank"
+              >Get API Key</a
+            >
+            <a href="https://docs.anthropic.com" target="_blank">API Docs</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // ── API KEY ──
+      const keyInput = document.getElementById("api-key");
+      const keyStatus = document.getElementById("key-status");
+      const saved = localStorage.getItem("cs_api_key");
+      if (saved) {
+        keyInput.value = saved;
+        keyStatus.classList.add("active");
+      }
+      keyInput.addEventListener("input", () => {
+        const v = keyInput.value.trim();
+        if (v.startsWith("sk-ant")) {
+          keyStatus.classList.add("active");
+          localStorage.setItem("cs_api_key", v);
+        } else {
+          keyStatus.classList.remove("active");
+          localStorage.removeItem("cs_api_key");
+        }
+      });
+
+      // ── LINE NUMBERS ──
+      const textarea = document.getElementById("code-input");
+      const lineNums = document.getElementById("line-nums");
+      function updateLines() {
+        const lines = textarea.value.split("\n").length;
+        lineNums.innerHTML = Array.from(
+          { length: lines },
+          (_, i) => i + 1,
+        ).join("<br>");
+      }
+      textarea.addEventListener("input", updateLines);
+      textarea.addEventListener("scroll", () => {
+        lineNums.scrollTop = textarea.scrollTop;
+      });
+      updateLines();
+
+      // ── KEYBOARD SHORTCUT ──
+      textarea.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          runAction("debug");
+        }
+      });
+
+      // ── EXAMPLES ──
+      const examples = {
+        divide_zero: {
+          lang: "python",
+          code: `def calculate_average(numbers):
+    total = 0
+    for num in numbers:
+        total += num
+    return total / len(numbers)
+
+scores = [85, 92, 78, 95, 88]
+print("Average:", calculate_average(scores))
+print("Empty list:", calculate_average([]))  # Bug!`,
+        },
+        async_bug: {
+          lang: "javascript",
+          code: `async function getUserData(userId) {
+  const response = fetch(\`https://api.example.com/users/\${userId}\`);
+  const data = response.json();
+  
+  if (data.active = true) {
+    return data.name;
+  }
+}
+
+getUserData(42).then(name => console.log("Name:", name));`,
+        },
+        sql_query: {
+          lang: "sql",
+          code: `SELECT u.name, COUNT(o.id) as order_count, SUM(o.total) as revenue
+FROM users u
+LEFT JOIN orders o ON u.id = o.user_id
+WHERE o.created_at > '2024-01-01'
+  AND o.status = 'completed'
+GROUP BY u.name
+HAVING revenue > 1000
+ORDER BY revenue DESC
+LIMIT 10;`,
+        },
+        recursion: {
+          lang: "python",
+          code: `def fibonacci(n):
+    if n == 0: return 0
+    if n == 1: return 1
+    return fibonacci(n-1) + fibonacci(n-2)
+
+# Calculate first 35 fibonacci numbers
+for i in range(35):
+    print(f"fib({i}) = {fibonacci(i)}")`,
+        },
+      };
+
+      function loadExample(key) {
+        const ex = examples[key];
+        textarea.value = ex.code;
+        document.getElementById("lang-select").value = ex.lang;
+        updateLines();
+      }
+
+      // ── CLEAR ──
+      function clearAll() {
+        textarea.value = "";
+        updateLines();
+        document.getElementById("output-wrap").classList.remove("visible");
+      }
+
+      // ── OUTPUT TEXT storage ──
+      let lastOutputText = "";
+
+      function copyOutput() {
+        navigator.clipboard.writeText(lastOutputText).then(() => {
+          const btn = document.getElementById("copy-btn");
+          btn.textContent = "Copied!";
+          setTimeout(() => {
+            btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
+          }, 2000);
+        });
+      }
+
+      // ── RENDER OUTPUT ──
+      function renderMarkdown(text) {
+        // Basic markdown → HTML
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(
+            /```[\w]*\n([\s\S]*?)```/g,
+            (_, code) => `<div class="code-block">${code.trim()}</div>`,
+          )
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+          .replace(
+            /^#+\s+(.+)$/gm,
+            (_, t) => `<div class="section-heading sh-info">${t}</div>`,
+          )
+          .replace(/\n\n/g, "</p><p>")
+          .replace(/\n/g, "<br>")
+          .replace(/^(.+)$/, "<p>$1</p>");
+      }
+
+      // ── MAIN ACTION ──
+      async function runAction(mode) {
+        const code = textarea.value.trim();
+        if (!code) {
+          showError("Please paste some code first.");
+          return;
+        }
+
+        const apiKey = keyInput.value.trim();
+        if (!apiKey || !apiKey.startsWith("sk-ant")) {
+          showError(
+            "Please enter your Anthropic API key in the top right corner.\nGet one free at console.anthropic.com",
+          );
+          return;
+        }
+
+        const lang = document.getElementById("lang-select").value;
+        const prompts = {
+          debug: `You are an expert code debugger. Analyze the following ${lang} code carefully.
+
+1. Identify ALL bugs, errors, logic issues, and potential runtime problems.
+2. For each issue: explain what is wrong, why it causes a problem, and show the corrected code.
+3. At the end, provide a fully corrected version of the entire code.
+
+Be specific, practical, and format your response clearly with section headings.
+
+Code to debug:
+\`\`\`${lang}
+${code}
+\`\`\``,
+
+          explain: `You are a patient and clear code educator. Explain the following ${lang} code thoroughly.
+
+Cover:
+1. **Overview** — What does this code do at a high level?
+2. **How it works** — Walk through the logic step by step
+3. **Key concepts** — Highlight important patterns, functions, or techniques used
+4. **What it outputs** — What would running this produce?
+
+Make it easy to understand for someone learning to code.
+
+Code to explain:
+\`\`\`${lang}
+${code}
+\`\`\``,
+
+          improve: `You are a senior software engineer doing a code review. Analyze this ${lang} code and suggest concrete improvements.
+
+Cover:
+1. **Performance** — Any inefficiencies or optimizations?
+2. **Error handling** — Missing edge cases or exception handling?
+3. **Readability** — Naming, structure, comments?
+4. **Best practices** — Language-specific conventions or patterns?
+5. **Security** — Any vulnerabilities (if applicable)?
+
+For each suggestion, provide an improved code snippet.
+
+Code to review:
+\`\`\`${lang}
+${code}
+\`\`\``,
+        };
+
+        const modeLabels = {
+          debug: "Debug",
+          explain: "Explain",
+          improve: "Improvements",
+        };
+        const badgeClasses = {
+          debug: "badge-debug",
+          explain: "badge-explain",
+          improve: "badge-improve",
+        };
+
+        // UI: loading state
+        ["btn-debug", "btn-explain", "btn-improve"].forEach((id) => {
+          document.getElementById(id).disabled = true;
+        });
+
+        const outputWrap = document.getElementById("output-wrap");
+        const badge = document.getElementById("mode-badge");
+        const statusDot = document.getElementById("status-dot");
+        const statusText = document.getElementById("status-text");
+        const progressBar = document.getElementById("progress-bar");
+        const outputBody = document.getElementById("output-body");
+        const copyBtn = document.getElementById("copy-btn");
+
+        badge.className = "output-mode-badge " + badgeClasses[mode];
+        badge.textContent = modeLabels[mode];
+        statusDot.className = "status-dot";
+        statusText.textContent = "Analyzing…";
+        progressBar.classList.add("active");
+        outputBody.innerHTML = "";
+        copyBtn.style.display = "none";
+        outputWrap.classList.add("visible");
+        outputWrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+        try {
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": apiKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true",
+            },
+            body: JSON.stringify({
+              model: "claude-sonnet-4-20250514",
+              max_tokens: 2048,
+              messages: [{ role: "user", content: prompts[mode] }],
+            }),
+          });
+
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+
+          const text = data.content.map((b) => b.text || "").join("");
+          lastOutputText = text;
+
+          outputBody.innerHTML = `<div class="result-text">${renderMarkdown(text)}</div>`;
+          statusDot.className = "status-dot done";
+          statusText.textContent = "Complete";
+          progressBar.classList.remove("active");
+          copyBtn.style.display = "flex";
+        } catch (err) {
+          showError(err.message);
+          progressBar.classList.remove("active");
+          statusDot.className = "status-dot";
+          statusText.textContent = "Error";
+        } finally {
+          ["btn-debug", "btn-explain", "btn-improve"].forEach((id) => {
+            document.getElementById(id).disabled = false;
+          });
+        }
+      }
+
+      function showError(msg) {
+        const outputWrap = document.getElementById("output-wrap");
+        const outputBody = document.getElementById("output-body");
+        outputWrap.classList.add("visible");
+        outputBody.innerHTML = `<div class="error-box">${msg.replace(/\n/g, "<br>")}</div>`;
+        document.getElementById("progress-bar").classList.remove("active");
+      }
+    </script>
+  </body>
+</html>
